@@ -71,3 +71,12 @@ sudo ufw enable
 - Именованные тома: `app_db_data` (каталог данных PostgreSQL `/var/lib/postgresql/data`); `docker compose down` том сохраняет, `docker compose down -v` удаляет вместе с данными.
 - Обратный прокси-сервер: в блок HTTPS `/etc/nginx/sites-available/devops-site` добавлено `location /app/ { proxy_pass http://127.0.0.1:5000/; proxy_set_header Host $host; proxy_set_header X-Real-IP $remote_addr; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; proxy_set_header X-Forwarded-Proto $scheme; }`; статический ресурс `location /` сохранён. Применение: `sudo nginx -t && sudo systemctl reload nginx`. При остановленном приложении Nginx возвращает 502 (`connect() failed (111: Connection refused) while connecting to upstream` в `/var/log/nginx/devops-site.error.log`).
 - Запуск и остановка проекта: `cd ~/app && docker compose up -d --build`, `docker compose ps`, `docker compose down`; перезапуск при перезагрузке сервера обеспечивает `restart: unless-stopped`.
+
+## 10. Ansible
+
+- Проект расположен в каталоге `ansible/` репозитория `devops-course-2026`. Управляющий узел — WSL Ubuntu с Ansible, управляемый узел — VM `devops-vm` по адресу `192.168.56.101`.
+- Для bootstrap используется `inventory/bootstrap.ini`, а для последующих запусков по ключу пользователя `devops` — `inventory/prod.ini`. Пароли и закрытый ключ в репозитории отсутствуют.
+- Роли: `base` устанавливает базовые пакеты и Docker Engine; `ssh` создаёт пользователя автоматизации, устанавливает открытый ключ, sudo и UFW; `nginx` настраивает reverse proxy; `app` запускает контейнер и проверяет `/health`.
+- Образ: `ghcr.io/ivanken08/devops-ci-app:75c63c2a3f7467ba872ff6981da4c725ca3ca5dc`. Контейнер публикуется только на `127.0.0.1:5000`, внешний health endpoint — `http://192.168.56.101/health`.
+- Первичный запуск: `ansible-playbook -i inventory/bootstrap.ini site.yml --ask-pass --ask-become-pass`. Повторный запуск: `ansible-playbook site.yml`.
+- Read-only аудит: `ansible-playbook verify.yml`. Он проверяет эффективную конфигурацию SSH, состояние контейнера и ответ приложения, не меняя сервер.
